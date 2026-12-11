@@ -180,6 +180,17 @@ export const buildRouteUnit = (
 
       const after = unit.busy();
 
+      // Finished there and then: work due on the turn it's ordered, as Civilization II's Engineers build a road on
+      //  flat land (core-unit's `DelayedAction`, civ-clone/web-renderer#1892). The build took the worker's moves, so
+      //  it goes on along the route next turn.
+      if (after === null && !unit.destroyed() && unit.moves().value() === 0) {
+        order.working = null;
+        unit.setBusy(buildingRoute());
+        unit.setActive(false);
+
+        return true;
+      }
+
       // Something other than a build changed what the worker is doing: the order is over.
       if (after === null || after instanceof BuildingRoute) {
         forget(unit, resolved);

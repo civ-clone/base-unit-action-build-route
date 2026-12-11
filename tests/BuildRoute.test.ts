@@ -14,6 +14,11 @@ import Tile from '@civ-clone/core-world/Tile';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import Unit from '@civ-clone/core-unit/Unit';
+import Action from '@civ-clone/core-unit/Action';
+import BuildRoad from '@civ-clone/base-unit-action-build-road/BuildRoad';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Effect from '@civ-clone/core-rule/Effect';
+import MovementCost from '@civ-clone/core-unit/Rules/MovementCost';
 import { instance as busyRegistryInstance } from '@civ-clone/core-unit/BusyRegistry';
 import { expect } from 'chai';
 import { gameForLoad } from '@civ-clone/core-save-game/gameForLoad';
@@ -118,6 +123,43 @@ describe('BuildRoute', (): void => {
 
     expect(squares).length(4);
     expect(at(squares[3])).to.equal('4,3');
+
+    for (let turn = 0; turn < 12 && noteFor(setup, settlers); turn++) {
+      nextTurn(setup);
+    }
+
+    expect(squares.every((tile: Tile): boolean => has(setup, tile, Road))).true;
+    expect(at(settlers.tile())).to.equal('4,3');
+    expect(noteFor(setup, settlers)).to.equal(undefined);
+    expect(settlers.busy()).to.equal(null);
+  });
+
+  it('should go on along the way when a Road is finished on the turn it is ordered (civ-clone/web-renderer#1892)', async (): Promise<void> => {
+    const setup = await setUp(),
+      { game, settlers, world } = setup,
+      start = settlers.tile();
+
+    // As Civilization II's rules charge an Engineer's road on flat land: no work left after the order's turn.
+    game.rules.replace(
+      'civ1-unit:unit/movement-cost/action/BuildRoad',
+      new MovementCost(
+        'test:movement-cost/action/BuildRoad',
+        new Criterion(
+          (unit: Unit, action: Action): boolean => action instanceof BuildRoad
+        ),
+        new Effect((): number => 0)
+      )
+    );
+
+    order(setup, settlers, world.get(4, 3));
+
+    // The Road is there at once, the worker's turn is spent, and the order stands.
+    expect(has(setup, start, Road)).true;
+    expect(busyName(settlers)).to.equal('BuildingRoute');
+    expect(settlers.moves().value()).to.equal(0);
+    expect(noteFor(setup, settlers)).to.not.equal(undefined);
+
+    const squares = [start, ...noteFor(setup, settlers)!.path];
 
     for (let turn = 0; turn < 12 && noteFor(setup, settlers); turn++) {
       nextTurn(setup);
