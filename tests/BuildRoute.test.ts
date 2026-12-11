@@ -9,6 +9,7 @@ import RailroadTo from '../RailroadTo';
 import { Railroad as RailroadAdvance } from '@civ-clone/civ1-science/Advances';
 import RoadTo from '../RoadTo';
 import { Settlers } from '@civ-clone/civ1-unit/Units';
+import TerrainFeature from '@civ-clone/core-terrain-feature/TerrainFeature';
 import Tile from '@civ-clone/core-world/Tile';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
@@ -244,7 +245,11 @@ describe('BuildRoute', (): void => {
       Settlers,
       Road,
       Railroad,
-      ...world.entries().map((tile: Tile) => tile.terrain().sourceClass())
+      ...world.entries().map((tile: Tile) => tile.terrain().sourceClass()),
+      // The special resources the world was made with are saved on their squares.
+      ...game.terrainFeatures
+        .entries()
+        .map((feature: TerrainFeature) => feature.sourceClass())
     );
 
     const loaded = gameForLoad({
@@ -255,6 +260,9 @@ describe('BuildRoute', (): void => {
     });
 
     hydrate(save(game, { name: 'test', createdAt: 0 }), loaded);
+
+    // The loaded game shares this game's rules, and civ1-world's rules ask this game's research what a player knows.
+    game.playerResearch.register(...loaded.playerResearch.entries());
 
     return loaded;
   };
